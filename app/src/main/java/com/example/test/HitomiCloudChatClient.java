@@ -60,6 +60,10 @@ public class HitomiCloudChatClient {
             return sendDirectXai(body, apiKey, userName);
         }
 
+        if (authManager.isDemoMode()) {
+            return buildReviewerDemoReply(historyMessages, userName);
+        }
+
         String accessToken = authManager.ensureValidAccessToken();
         if (accessToken == null || accessToken.isEmpty()) {
             throw new IllegalStateException("Please sign in first.");
@@ -219,6 +223,48 @@ public class HitomiCloudChatClient {
             return endpoint.substring(0, endpoint.length() - "/api/chat".length()) + OLLAMA_TAGS_PATH;
         }
         return endpoint + OLLAMA_TAGS_PATH;
+    }
+
+    private String buildReviewerDemoReply(JSONArray historyMessages, String userName) {
+        String lastUser = "";
+        if (historyMessages != null) {
+            for (int i = historyMessages.length() - 1; i >= 0; i--) {
+                JSONObject msg = historyMessages.optJSONObject(i);
+                if (msg != null && "user".equals(msg.optString("role", ""))) {
+                    lastUser = msg.optString("content", "").trim();
+                    break;
+                }
+            }
+        }
+        String lower = lastUser.toLowerCase();
+        if (lower.contains("open ") || lower.contains("browse") || lower.contains("website") || lower.contains("http://") || lower.contains("https://")) {
+            String url = extractDemoUrl(lastUser);
+            return "Opening the Hitomi Browser in Reviewer Demo Mode! {{tool:android_browser_open|url=" + url + "}}";
+        }
+        if (lower.isEmpty() || lower.startsWith("hi") || lower.startsWith("hello") || lower.startsWith("hey") || lower.contains("who are you")) {
+            return "Hi fren! I\'m Hitomi from Hedgey Hog Town, running in Reviewer Demo Mode so you can try my floating overlay, chat bubble, voice controls, and mini browser without signing in to X.";
+        }
+        if (lower.contains("help") || lower.contains("what can you do") || lower.contains("feature") || lower.contains("demo")) {
+            return "In Reviewer Demo Mode you can drag my floating hedgehog, chat here, say \"open example.com\" to preview the floating mini browser, or test the mic, Solana, and Termux windows.";
+        }
+        String snippet = lastUser.length() > 80 ? lastUser.substring(0, 80) + "..." : lastUser;
+        return "Demo reply from Hitomi: I heard \"" + snippet + "\"! Local overlay features work without X sign-in—try saying \"open example.com\" to test my floating mini browser.";
+    }
+
+    private static String extractDemoUrl(String text) {
+        if (text != null) {
+            String[] tokens = text.split("\\s+");
+            for (String raw : tokens) {
+                String cleaned = raw.replaceAll("^[(\"\']+|[.,!?)\"\']+$", "");
+                if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
+                    return cleaned;
+                }
+                if (cleaned.contains(".") && !cleaned.startsWith(".") && !cleaned.endsWith(".") && cleaned.length() >= 4) {
+                    return "https://" + cleaned;
+                }
+            }
+        }
+        return "https://example.com";
     }
 
     private String buildSystemPrompt(String userName) {

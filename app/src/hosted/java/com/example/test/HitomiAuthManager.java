@@ -44,6 +44,8 @@ public class HitomiAuthManager {
     private static final String K_WALLET_CHAIN = "wallet_chain";
     private static final String K_OAUTH_CODE_VERIFIER = "oauth_code_verifier";
     private static final String K_LAST_HANDOFF_CODE = "last_handoff_code";
+    private static final String K_DEMO_MODE = "reviewer_demo_mode";
+    public static final String REVIEWER_DEMO_CODE = "HITOMI-DEMO";
 
     private final SharedPreferences prefs;
     private final SecureRandom random = new SecureRandom();
@@ -181,7 +183,27 @@ public class HitomiAuthManager {
     }
 
     public boolean isSignedIn() {
-        return !getAccessTokenRaw().isEmpty() && !isExpired();
+        return isDemoMode() || (!getAccessTokenRaw().isEmpty() && !isExpired());
+    }
+
+    public boolean isDemoMode() {
+        return prefs.getBoolean(K_DEMO_MODE, false);
+    }
+
+    public boolean isValidReviewerDemoCode(String code) {
+        return code != null && REVIEWER_DEMO_CODE.equalsIgnoreCase(code.trim());
+    }
+
+    public void signInReviewerDemo() {
+        prefs.edit()
+            .putBoolean(K_DEMO_MODE, true)
+            .putString(K_PROVIDER, "Reviewer Demo")
+            .putString(K_DISPLAY, "Reviewer")
+            .putString(K_EMAIL, "demo@hitomi.local")
+            .remove(K_ACCESS)
+            .remove(K_REFRESH)
+            .remove(K_EXPIRES_AT)
+            .apply();
     }
 
     public String getAccessTokenRaw() {
@@ -267,6 +289,7 @@ public class HitomiAuthManager {
             .remove(K_WALLET_ADDRESS)
             .remove(K_WALLET_CHAIN)
             .remove(K_LAST_HANDOFF_CODE)
+            .remove(K_DEMO_MODE)
             .apply();
     }
 
@@ -443,6 +466,7 @@ public class HitomiAuthManager {
             .putString(K_ACCESS, accessToken == null ? "" : accessToken)
             .putString(K_REFRESH, refreshToken == null ? "" : refreshToken)
             .putLong(K_EXPIRES_AT, expiresAt)
+            .remove(K_DEMO_MODE)
             .apply();
     }
 

@@ -9,13 +9,16 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -106,6 +109,14 @@ public class MainActivity extends AppCompatActivity {
         maybeHandlePermissionIntent(getIntent());
 
         authActionButton.setOnClickListener(v -> startAuthFlow());
+        View appTitlePill = findViewById(R.id.appTitlePill);
+        View.OnLongClickListener demoTrigger = v -> {
+            if (BuildConfig.IS_OPEN_VARIANT || authManager.isSignedIn()) return false;
+            showReviewerDemoDialog();
+            return true;
+        };
+        if (appTitlePill != null) appTitlePill.setOnLongClickListener(demoTrigger);
+        if (authTitleText != null) authTitleText.setOnLongClickListener(demoTrigger);
         if (apiKeySubmitButton != null) {
             apiKeySubmitButton.setOnClickListener(v -> submitDirectApiKey());
         }
@@ -390,6 +401,11 @@ public class MainActivity extends AppCompatActivity {
             refreshControlVisibility();
             return;
         }
+        if (authManager.isDemoMode()) {
+            authStatusText.setText("Auth: Reviewer Demo Mode active");
+            refreshControlVisibility();
+            return;
+        }
         String provider = authManager.getProvider();
         String display = authManager.getDisplayName();
         String email = authManager.getEmail();
@@ -618,6 +634,37 @@ public class MainActivity extends AppCompatActivity {
         refreshControlVisibility();
         Toast.makeText(this, endpoint ? "Endpoint saved locally." : "xAI API key saved locally.", Toast.LENGTH_SHORT).show();
         maybeAutoLaunchOverlayAndHideMain();
+    }
+
+    private void showReviewerDemoDialog() {
+        if (BuildConfig.IS_OPEN_VARIANT) return;
+        EditText codeInput = new EditText(this);
+        codeInput.setHint("Reviewer access code");
+        codeInput.setSingleLine(true);
+        codeInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        FrameLayout container = new FrameLayout(this);
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(codeInput);
+        new AlertDialog.Builder(this)
+            .setTitle("Reviewer Demo Mode")
+            .setMessage("Enter the reviewer access code to preview Hitomi without X sign-in.")
+            .setView(container)
+            .setPositiveButton("Continue", (dialog, which) -> {
+                String entered = String.valueOf(codeInput.getText()).trim();
+                if (!authManager.isValidReviewerDemoCode(entered)) {
+                    Toast.makeText(this, "Invalid reviewer code.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                authManager.signInReviewerDemo();
+                refreshAuthStatus();
+                statusText.setText("Status: reviewer demo mode enabled");
+                refreshControlVisibility();
+                Toast.makeText(this, "Reviewer demo mode enabled.", Toast.LENGTH_SHORT).show();
+                maybeAutoLaunchOverlayAndHideMain();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private void openSetupGuide() {

@@ -22,6 +22,18 @@ public class HitomiAuthManager {
         return !getDirectApiKey().isEmpty() || !getLocalEndpoint().isEmpty();
     }
 
+    public boolean isDemoMode() {
+        return false;
+    }
+
+    public boolean isValidReviewerDemoCode(String code) {
+        return false;
+    }
+
+    public void signInReviewerDemo() {
+        // Reviewer demo mode is only used in the hosted Google Play variant.
+    }
+
     public String getDisplayName() {
         return "friend";
     }

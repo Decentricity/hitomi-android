@@ -7,3 +7,7 @@ local.properties
 .DS_Store
 captures/
 keystore.properties
+*.aab
+*.apk
+*.jks
+*.keystore
